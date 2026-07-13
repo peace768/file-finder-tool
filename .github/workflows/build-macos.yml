@@ -1,0 +1,61 @@
+name: Build macOS App
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:  # 允许手动触发
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pandas openpyxl pyinstaller
+
+    - name: Build macOS app
+      run: |
+        pyinstaller \
+          --windowed \
+          --onefile \
+          --name "文件筛选工具" \
+          --clean \
+          "移动硬盘文件筛选_macOS.py"
+
+    - name: Create ZIP archive
+      run: |
+        cd dist
+        zip -r "文件筛选工具_macOS.zip" "文件筛选工具.app"
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: 文件筛选工具_macOS
+        path: dist/文件筛选工具_macOS.zip
+
+    - name: Create Release
+      if: github.event_name == 'push'
+      uses: softprops/action-gh-release@v1
+      with:
+        files: dist/文件筛选工具_macOS.zip
+        tag_name: v${{ github.run_number }}
+        name: Release v${{ github.run_number }}
+        body: |
+          自动打包的 macOS 版本
+
+          使用方法：
+          1. 下载 ZIP 文件并解压
+          2. 双击 "文件筛选工具.app"
+          3. 如果提示"无法验证开发者"，右键点击 → 打开
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
